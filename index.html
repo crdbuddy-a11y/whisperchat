@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="WhisperChat" />
+  <meta name="theme-color" content="#0f1115" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <title>WhisperChat</title>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #151921;
+      --surface-2: #1c222e;
+      --border: #2a3242;
+      --text: #e6e9ef;
+      --muted: #98a2b3;
+      --primary: #8ab4f8;
+      --on-primary: #0b1220;
+      --success: #81c995;
+      --error: #f28b82;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 1080px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      padding-top: max(12px, env(safe-area-inset-top));
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .title-wrap { min-width: 0; }
+    .title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 16px; font-weight: 600; }
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .pill.api { color: var(--success); border-color: rgba(129, 201, 149, 0.45); }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .actions { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+    button, .link-btn {
+      font: inherit;
+      font-size: 12px;
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    button:active { opacity: 0.8; }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .btn-google {
+      background: #ffffff;
+      color: #1f1f1f;
+      border-color: #dadce0;
+      font-weight: 600;
+    }
+    .banner {
+      display: none;
+      margin: 10px 16px 0;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .banner.show { display: flex; }
+    .body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    aside {
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      padding: 10px 12px;
+      flex-shrink: 0;
+    }
+    .aside-hdr {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+    }
+    .chat-list {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .chat-item {
+      flex-shrink: 0;
+      width: 175px;
+      text-align: left;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: transparent;
+    }
+    .chat-item.active {
+      border-color: var(--primary);
+      background: var(--surface-2);
+    }
+    .chat-item .name { font-size: 13px; font-weight: 600; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .chat-item .preview { font-size: 12px; color: var(--muted); width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    .thread-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .thread-hdr strong { color: var(--text); margin-right: 6px; }
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .msg-row { display: flex; }
+    .msg-row.me { justify-content: flex-end; }
+    .bubble {
+      max-width: 84%;
+      text-align: left;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 10px 14px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .msg-row.me .bubble { border-color: rgba(138, 180, 248, 0.55); background: #19253a; }
+    .bubble.speaking { border-color: var(--success); background: #162a20; }
+    .bubble-top {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 11px;
+      margin-bottom: 4px;
+    }
+    .sender { color: var(--primary); font-weight: 600; }
+    .bubble.speaking .sender, .bubble.speaking .time { color: var(--success); }
+    .time { color: var(--muted); }
+    .msg-text { font-size: 14px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+    .dock {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 10px 14px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .dock-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .mic-status { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+    .dot.live { background: var(--primary); animation: softPulse 1.4s ease-in-out infinite; }
+    @keyframes softPulse { 0%,100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.4); opacity: .45; } }
+    .dock-row { display: flex; align-items: flex-end; gap: 8px; }
+    .mic-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      padding: 0;
+      flex-shrink: 0;
+      background: var(--surface-2);
+    }
+    .mic-btn.live {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    textarea, input[type="text"], input[type="password"] {
+      font: inherit;
+      font-size: 14px;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 12px;
+      outline: none;
+    }
+    textarea:focus, input:focus { border-color: var(--primary); }
+    #draftInput { flex: 1; resize: none; min-height: 44px; max-height: 110px; }
+    .send-btn { height: 44px; padding: 0 16px; border-radius: 14px; font-size: 14px; flex-shrink: 0; }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .modal h2 { margin: 0; font-size: 15px; }
+    .modal p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.45; }
+    .modal-row { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+    .origin-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--primary);
+    }
+    .divider { height: 1px; background: var(--border); margin: 2px 0; }
+    @media (min-width: 700px) {
+      .body { flex-direction: row; }
+      aside {
+        width: 260px;
+        border-bottom: none;
+        border-right: 1px solid var(--border);
+        overflow-y: auto;
+      }
+      .chat-list { flex-direction: column; overflow-x: visible; }
+      .chat-item { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title-wrap">
+        <div class="title-row">
+          <h1>WhisperChat</h1>
+          <span id="modePill" class="pill">Personal / Split View</span>
+        </div>
+        <div id="statusSub" class="sub">Tap any message to read aloud • Tap mic to dictate</div>
+      </div>
+      <div class="actions">
+        <button id="btnGoogleLogin" class="btn-google" type="button" title="Sign in with Google to sync Google Chat">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.02c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.11A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.27a7.2 7.2 0 0 1 0-4.54V6.62H1.29a12 12 0 0 0 0 10.76l3.99-3.11z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.11c.95-2.85 3.6-4.98 6.72-4.98z"/>
+          </svg>
+          <span id="googleBtnLabel">Google Login</span>
+        </button>
+        <button id="btnImport" type="button">+ Paste</button>
+        <button id="btnSync" type="button">Sync</button>
+        <button id="btnSettings" type="button">Settings</button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner">
+      <span id="bannerText"></span>
+      <button id="btnDismissBanner" type="button" style="padding:3px 8px;">Dismiss</button>
+    </div>
+
+    <div class="body">
+      <aside>
+        <div class="aside-hdr">
+          <span>Conversations</span>
+          <span id="chatCount">0</span>
+        </div>
+        <div id="conversationList" class="chat-list"></div>
+      </aside>
+
+      <main>
+        <div class="thread-hdr">
+          <div><strong id="activeTitle">Select a chat</strong><span id="activeMeta">Tap any bubble to hear it</span></div>
+          <div style="display:flex; gap:6px;">
+            <button id="btnSimReply" type="button">Test Reply</button>
+            <a class="link-btn" href="https://chat.google.com" target="_blank" rel="noopener noreferrer" style="color:var(--primary);">Google Chat</a>
+          </div>
+        </div>
+
+        <div id="messageList" class="messages"></div>
+
+        <div class="dock">
+          <div class="dock-top">
+            <div class="mic-status">
+              <span id="micDot" class="dot"></span>
+              <span id="dictationStatus" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Tap Mic to dictate softly (nothing recorded)</span>
+            </div>
+            <label style="display:flex; align-items:center; gap:6px; cursor:pointer; flex-shrink:0;">
+              <input id="toggleAutoSend" type="checkbox" style="accent-color:var(--primary);" />
+              <span>Auto-send</span>
+            </label>
+          </div>
+          <div class="dock-row">
+            <button id="btnMic" class="mic-btn" type="button" aria-label="Dictate voice">
+              <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>
+              </svg>
+            </button>
+            <textarea id="draftInput" rows="1" placeholder="Dictated reply appears here..."></textarea>
+            <button id="btnSend" class="btn-primary send-btn" type="button">Send</button>
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Import Modal -->
+  <div id="importModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Paste Google Chat Message</h2>
+      <p>Use iPad Split View with Google Chat on one side and WhisperChat on the other — paste any message to hear it read aloud and dictate your reply.</p>
+      <input id="importSender" type="text" placeholder="Sender or chat name (e.g. Alex)" />
+      <textarea id="importText" rows="3" placeholder="Paste message text..."></textarea>
+      <div class="modal-row">
+        <button id="btnQuickPaste" type="button">Paste Clipboard</button>
+        <button id="closeImport" type="button">Cancel</button>
+        <button id="confirmImport" class="btn-primary" type="button">Import</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Settings & Google Login Setup Modal -->
+  <div id="settingsModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>Google Login & Voice Settings</h2>
+      <p>Enter your Google Cloud Web OAuth Client ID once to enable one-tap <strong>Google Login</strong> directly on this page. Add this site origin to <em>Authorized JavaScript origins</em> in Google Cloud Console:</p>
+      <div class="origin-box">
+        <span id="currentOrigin" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+        <button id="btnCopyOrigin" type="button" style="padding:4px 8px; flex-shrink:0;">Copy</button>
+      </div>
+      <input id="oauthClientIdInput" type="text" placeholder="123456-abc.apps.googleusercontent.com" />
+      <button id="btnModalGoogleSignIn" class="btn-google" type="button" style="width:100%; padding:10px;">
+        Sign in with Google
+      </button>
+
+      <div class="divider"></div>
+      <p>Or paste a temporary Google Chat OAuth access token directly (optional):</p>
+      <input id="apiTokenInput" type="password" placeholder="ya29.a0... (optional)" />
+
+      <div class="divider"></div>
+      <label style="font-size:12px; color:var(--muted); display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <span>Read-aloud speed</span>
+        <input id="ttsRate" type="range" min="0.7" max="1.4" step="0.05" value="1.0" style="flex:1; accent-color:var(--primary);" />
+        <span id="ttsRateLabel" style="width:36px; text-align:right;">1.0x</span>
+      </label>
+
+      <div class="modal-row" style="justify-content:space-between;">
+        <button id="btnSignOut" type="button" style="color:var(--error);">Sign Out</button>
+        <div style="display:flex; gap:8px;">
+          <button id="closeSettings" type="button">Close</button>
+          <button id="saveSettings" class="btn-primary" type="button">Save & Sync</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CHAT_SCOPES = [
+      'https://www.googleapis.com/auth/chat.spaces.readonly',
+      'https://www.googleapis.com/auth/chat.messages.readonly',
+      'https://www.googleapis.com/auth/chat.messages.create',
+      'openid',
+      'email',
+      'profile'
+    ].join(' ');
+
+    const params = new URLSearchParams(window.location.search);
+    const urlClientId = (params.get('client_id') || '').trim();
+    if (urlClientId) {
+      localStorage.setItem('wc_oauth_client_id', urlClientId);
+    }
+
+    const state = {
+      mode: 'PERSONAL',
+      oauthClientId: localStorage.getItem('wc_oauth_client_id') || '',
+      apiToken: sessionStorage.getItem('wc_api_token') || localStorage.getItem('wc_api_token') || '',
+      userEmail: sessionStorage.getItem('wc_user_email') || '',
+      ttsRate: parseFloat(localStorage.getItem('wc_tts_rate') || '1.0'),
+      autoSend: localStorage.getItem('wc_auto_send') === '1',
+      speakingId: null,
+      isListening: false,
+      selectedId: 'sample_alex',
+      conversations: [
+        {
+          id: 'sample_alex',
+          title: 'Alex (Sample)',
+          subtitle: 'Personal Mode',
+          source: 'PERSONAL',
+          messages: [
+            {
+              id: 'm1',
+              sender: 'Alex',
+              text: 'Hey! Are we still on for coffee at 4pm? Tap this message to hear it read out loud.',
+              time: Date.now() - 120000,
+              isFromMe: false
+            }
+          ]
+        }
+      ]
+    };
+
+    const $ = (id) => document.getElementById(id);
+    const els = {
+      modePill: $('modePill'),
+      statusSub: $('statusSub'),
+      googleBtnLabel: $('googleBtnLabel'),
+      banner: $('banner'),
+      bannerText: $('bannerText'),
+      chatCount: $('chatCount'),
+      conversationList: $('conversationList'),
+      activeTitle: $('activeTitle'),
+      activeMeta: $('activeMeta'),
+      messageList: $('messageList'),
+      micDot: $('micDot'),
+      dictationStatus: $('dictationStatus'),
+      toggleAutoSend: $('toggleAutoSend'),
+      btnMic: $('btnMic'),
+      draftInput: $('draftInput'),
+      btnSend: $('btnSend'),
+      importModal: $('importModal'),
+      importSender: $('importSender'),
+      importText: $('importText'),
+      settingsModal: $('settingsModal'),
+      currentOrigin: $('currentOrigin'),
+      oauthClientIdInput: $('oauthClientIdInput'),
+      apiTokenInput: $('apiTokenInput'),
+      ttsRate: $('ttsRate'),
+      ttsRateLabel: $('ttsRateLabel')
+    };
+
+    els.toggleAutoSend.checked = state.autoSend;
+    els.ttsRate.value = String(state.ttsRate);
+    els.ttsRateLabel.textContent = `${state.ttsRate.toFixed(2).replace(/0$/, '')}x`;
+    els.currentOrigin.textContent = window.location.origin;
+
+    function showBanner(msg) {
+      els.bannerText.textContent = msg;
+      els.banner.classList.add('show');
+    }
+    function hideBanner() { els.banner.classList.remove('show'); }
+    function formatTime(ts) { return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+    function activeConvo() { return state.conversations.find((c) => c.id === state.selectedId) || state.conversations[0] || null; }
+
+    // --- Sign in with Google (Google Identity Services OAuth 2.0 Token Client) ---
+    function startGoogleLogin() {
+      const clientId = (els.oauthClientIdInput.value || state.oauthClientId || '').trim();
+      if (!clientId) {
+        els.oauthClientIdInput.value = state.oauthClientId;
+        els.apiTokenInput.value = state.apiToken;
+        els.settingsModal.classList.add('open');
+        showBanner('Enter your Google Cloud Web OAuth Client ID once to enable one-tap Google Login.');
+        return;
+      }
+
+      state.oauthClientId = clientId;
+      localStorage.setItem('wc_oauth_client_id', clientId);
+
+      if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+        showBanner('Google Identity script is still loading — please tap Google Login again in a second.');
+        return;
+      }
+
+      const tokenClient = window.google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: CHAT_SCOPES,
+        callback: async (tokenResponse) => {
+          if (tokenResponse.error) {
+            showBanner(`Google sign-in returned: ${tokenResponse.error}. Falling back to Personal / Split View mode.`);
+            return;
+          }
+          if (tokenResponse.access_token) {
+            state.apiToken = tokenResponse.access_token;
+            sessionStorage.setItem('wc_api_token', state.apiToken);
+            els.settingsModal.classList.remove('open');
+            await fetchUserEmail(state.apiToken);
+            await syncGoogleChat();
+          }
+        }
+      });
+
+      tokenClient.requestAccessToken({ prompt: 'consent' });
+    }
+
+    async function fetchUserEmail(token) {
+      try {
+        const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const info = await res.json();
+          if (info.email) {
+            state.userEmail = info.email;
+            sessionStorage.setItem('wc_user_email', info.email);
+            renderHeader();
+          }
+        }
+      } catch (_) {}
+    }
+
+    // --- Tap-to-Read-Aloud (TTS) ---
+    function stopSpeaking() {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      state.speakingId = null;
+      renderMessages();
+    }
+
+    function toggleSpeak(msg) {
+      if (!('speechSynthesis' in window)) return showBanner('Speech playback is not supported in this browser.');
+      if (state.speakingId === msg.id) return stopSpeaking();
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(msg.text);
+      u.rate = state.ttsRate;
+      u.onend = () => { if (state.speakingId === msg.id) { state.speakingId = null; renderMessages(); } };
+      u.onerror = () => { state.speakingId = null; renderMessages(); };
+      state.speakingId = msg.id;
+      renderMessages();
+      window.speechSynthesis.speak(u);
+    }
+
+    // --- Low-Key Live Voice Dictation (Zero Recording) ---
+    let recognition = null;
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function updateMicUi(preview) {
+      els.micDot.classList.toggle('live', state.isListening);
+      els.btnMic.classList.toggle('live', state.isListening);
+      els.dictationStatus.textContent = state.isListening
+        ? (preview || 'Listening softly (nothing recorded)...')
+        : 'Tap Mic to dictate softly (nothing recorded)';
+      els.dictationStatus.style.color = state.isListening ? 'var(--primary)' : 'var(--muted)';
+    }
+
+    function toggleDictation() {
+      if (!SpeechRec) return showBanner('Voice dictation requires Safari on iPad/iPhone or Chrome over HTTPS.');
+      if (state.isListening && recognition) return recognition.stop();
+      stopSpeaking();
+      hideBanner();
+      recognition = new SpeechRec();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = navigator.language || 'en-US';
+      recognition.onstart = () => { state.isListening = true; updateMicUi(''); };
+      recognition.onresult = (ev) => {
+        let interim = '', finalText = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const t = ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) finalText += t; else interim += t;
+        }
+        if (interim) updateMicUi(interim);
+        if (finalText.trim()) {
+          const prev = els.draftInput.value.trim();
+          els.draftInput.value = prev ? `${prev} ${finalText.trim()}` : finalText.trim();
+          if (state.autoSend) sendReply(true);
+        }
+      };
+      recognition.onerror = (e) => {
+        state.isListening = false;
+        updateMicUi('');
+        if (e.error === 'not-allowed') showBanner('Allow microphone permission in Safari/Chrome settings.');
+        else if (e.error !== 'no-speech' && e.error !== 'aborted') showBanner(`Dictation paused (${e.error}).`);
+      };
+      recognition.onend = () => { state.isListening = false; updateMicUi(''); };
+      recognition.start();
+    }
+
+    // --- Google Chat REST API v1 Sync (Paginated) + Personal Fallback ---
+    async function syncGoogleChat() {
+      const token = state.apiToken.trim();
+      if (!token) {
+        state.mode = 'PERSONAL';
+        renderHeader();
+        return showBanner('Personal / Split View mode active. Tap Google Login to try Google Chat API sync.');
+      }
+      els.statusSub.textContent = 'Syncing all Google Chat spaces...';
+      try {
+        const allSpaces = [];
+        let pageToken = '';
+        for (let p = 0; p < 10; p++) {
+          const url = `https://chat.googleapis.com/v1/spaces?pageSize=100${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+          const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+          if (!res.ok) {
+            let reason = `HTTP ${res.status}`;
+            try {
+              const errJson = await res.json();
+              if (errJson.error && errJson.error.message) reason = errJson.error.message;
+            } catch (_) {}
+            state.mode = 'PERSONAL';
+            renderHeader();
+            return showBanner(res.status === 403
+              ? `Signed in${state.userEmail ? ` (${state.userEmail})` : ''}, but Google Chat API blocked this account (Google requires Workspace): ${reason}. Using Personal / Split View mode.`
+              : `Google Chat API error (${reason}) — using Personal / Split View mode.`);
+          }
+          const data = await res.json();
+          (data.spaces || []).forEach((s) => allSpaces.push({
+            id: s.name,
+            title: s.displayName || `DM (${s.name.split('/').pop()})`,
+            subtitle: s.spaceType === 'DIRECT_MESSAGE' ? 'Google Chat DM' : 'Space',
+            source: 'API',
+            defaultThreadName: null,
+            messages: []
+          }));
+          pageToken = data.nextPageToken || '';
+          if (!pageToken) break;
+        }
+        if (!allSpaces.length) return showBanner('Signed in, but no Google Chat spaces were returned — staying in Personal mode.');
+        state.mode = 'API';
+        state.conversations = allSpaces;
+        state.selectedId = allSpaces[0].id;
+        renderAll();
+        await loadApiMessages(allSpaces[0].id);
+        showBanner(`Synced all ${allSpaces.length} Google Chat conversations${state.userEmail ? ` for ${state.userEmail}` : ''}.`);
+      } catch (_) {
+        state.mode = 'PERSONAL';
+        renderHeader();
+        showBanner('Google Chat API unreachable — using Personal / Split View mode.');
+      }
+    }
+
+    async function loadApiMessages(spaceName) {
+      const token = state.apiToken.trim();
+      if (!token) return;
+      try {
+        const res = await fetch(`https://chat.googleapis.com/v1/${spaceName}/messages?pageSize=20&orderBy=createTime%20desc`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const msgs = (data.messages || [])
+          .filter((m) => m.text || m.formattedText)
+          .map((m) => ({
+            id: m.name || `m_${Math.random()}`,
+            sender: (m.sender && (m.sender.displayName || m.sender.name)) || 'Teammate',
+            text: m.text || m.formattedText || '',
+            time: m.createTime ? Date.parse(m.createTime) : Date.now(),
+            isFromMe: false,
+            threadName: m.thread ? m.thread.name : null
+          }))
+          .sort((a, b) => a.time - b.time);
+        const c = state.conversations.find((x) => x.id === spaceName);
+        if (c) {
+          c.messages = msgs;
+          c.defaultThreadName = msgs.length ? msgs[msgs.length - 1].threadName : null;
+          renderAll();
+        }
+      } catch (_) {}
+    }
+
+    async function sendReply(auto = false) {
+      const text = els.draftInput.value.trim();
+      if (!text) return showBanner('Dictate or type a reply first.');
+      const convo = activeConvo();
+      if (!convo) return;
+
+      if (convo.source === 'API' && state.apiToken.trim()) {
+        try {
+          const payload = { text };
+          if (convo.defaultThreadName) payload.thread = { name: convo.defaultThreadName };
+          const q = convo.defaultThreadName ? '?messageReplyOption=REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD' : '';
+          const res = await fetch(`https://chat.googleapis.com/v1/${convo.id}/messages${q}`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${state.apiToken.trim()}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          convo.messages.push({ id: `me_${Date.now()}`, sender: 'You', text, time: Date.now(), isFromMe: true });
+          els.draftInput.value = '';
+          renderAll();
+          return showBanner(auto ? `Auto-sent to ${convo.title}` : `Sent to ${convo.title}`);
+        } catch (err) {
+          showBanner(`API send failed (${err.message}) — copied reply instead.`);
+        }
+      }
+
+      convo.messages.push({ id: `me_${Date.now()}`, sender: 'You', text, time: Date.now(), isFromMe: true });
+      els.draftInput.value = '';
+      renderAll();
+      try {
+        await navigator.clipboard.writeText(text);
+        showBanner(auto ? `Auto-copied for ${convo.title} — paste in Google Chat!` : `Copied reply for ${convo.title} — paste in Google Chat!`);
+      } catch (_) {
+        showBanner(`Reply drafted for ${convo.title}.`);
+      }
+    }
+
+    function renderHeader() {
+      els.modePill.textContent = state.mode === 'API' ? 'Google Chat API' : 'Personal / Split View';
+      els.modePill.classList.toggle('api', state.mode === 'API');
+      els.googleBtnLabel.textContent = state.userEmail ? state.userEmail.split('@')[0] : 'Google Login';
+      els.statusSub.textContent = state.mode === 'API'
+        ? `Connected • ${state.conversations.length} chats synced`
+        : 'Tap any message to read aloud • Tap mic to dictate';
+    }
+
+    function renderConversations() {
+      els.chatCount.textContent = String(state.conversations.length);
+      els.conversationList.innerHTML = '';
+      state.conversations.forEach((c) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `chat-item${c.id === state.selectedId ? ' active' : ''}`;
+        const last = c.messages[c.messages.length - 1];
+        b.innerHTML = '<div class="name"></div><div class="preview"></div>';
+        b.children[0].textContent = c.title;
+        b.children[1].textContent = last ? last.text : c.subtitle;
+        b.onclick = () => {
+          state.selectedId = c.id;
+          stopSpeaking();
+          renderAll();
+          if (c.source === 'API') loadApiMessages(c.id);
+        };
+        els.conversationList.appendChild(b);
+      });
+    }
+
+    function renderMessages() {
+      const c = activeConvo();
+      els.messageList.innerHTML = '';
+      if (!c) return;
+      els.activeTitle.textContent = c.title;
+      els.activeMeta.textContent = `${c.subtitle} • Tap any text to read aloud`;
+      c.messages.forEach((m) => {
+        const speaking = state.speakingId === m.id;
+        const row = document.createElement('div');
+        row.className = `msg-row${m.isFromMe ? ' me' : ''}`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `bubble${speaking ? ' speaking' : ''}`;
+        btn.innerHTML = '<div class="bubble-top"><span class="sender"></span><span class="time"></span></div><div class="msg-text"></div>';
+        btn.children[0].children[0].textContent = m.sender;
+        btn.children[0].children[1].textContent = speaking ? 'Speaking • tap to stop' : formatTime(m.time);
+        btn.children[1].textContent = m.text;
+        btn.onclick = () => toggleSpeak(m);
+        row.appendChild(btn);
+        els.messageList.appendChild(row);
+      });
+      els.messageList.scrollTop = els.messageList.scrollHeight;
+    }
+
+    function renderAll() { renderHeader(); renderConversations(); renderMessages(); }
+
+    $('btnGoogleLogin').onclick = startGoogleLogin;
+    $('btnModalGoogleSignIn').onclick = startGoogleLogin;
+    $('btnCopyOrigin').onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.origin);
+        showBanner(`Copied ${window.location.origin}`);
+      } catch (_) {}
+    };
+
+    els.btnMic.onclick = toggleDictation;
+    els.btnSend.onclick = () => sendReply(false);
+    els.toggleAutoSend.onchange = (e) => {
+      state.autoSend = e.target.checked;
+      localStorage.setItem('wc_auto_send', state.autoSend ? '1' : '0');
+    };
+    els.draftInput.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(false); }
+    };
+    $('btnDismissBanner').onclick = hideBanner;
+    $('btnSync').onclick = syncGoogleChat;
+
+    let simIdx = 0;
+    const simReplies = [
+      'Sounds great! I will meet you by the entrance in ten minutes.',
+      'Got it, thanks for the quick update!',
+      'Can you also bring a charger?'
+    ];
+    $('btnSimReply').onclick = () => {
+      const c = activeConvo();
+      if (!c) return;
+      c.messages.push({ id: `sim_${Date.now()}`, sender: c.title.replace(' (Sample)', ''), text: simReplies[simIdx++ % simReplies.length], time: Date.now(), isFromMe: false });
+      renderAll();
+      showBanner('New reply arrived — tap the bubble to hear it read out loud!');
+    };
+
+    $('btnImport').onclick = () => { els.importModal.classList.add('open'); els.importText.focus(); };
+    $('closeImport').onclick = () => els.importModal.classList.remove('open');
+    $('btnQuickPaste').onclick = async () => {
+      try { const clip = await navigator.clipboard.readText(); if (clip) els.importText.value = clip; }
+      catch (_) { showBanner('Tap inside the text box and press Paste.'); }
+    };
+    $('confirmImport').onclick = () => {
+      const text = els.importText.value.trim();
+      if (!text) return;
+      const sender = els.importSender.value.trim() || 'Google Chat';
+      const id = `imp_${Date.now()}`;
+      state.conversations.unshift({ id, title: sender, subtitle: 'Imported Chat', source: 'PERSONAL', messages: [{ id: `m_${Date.now()}`, sender, text, time: Date.now(), isFromMe: false }] });
+      state.selectedId = id;
+      els.importSender.value = '';
+      els.importText.value = '';
+      els.importModal.classList.remove('open');
+      renderAll();
+      showBanner(`Imported from ${sender} — tap bubble to hear it, or tap Mic to reply.`);
+    };
+
+    $('btnSettings').onclick = () => {
+      els.oauthClientIdInput.value = state.oauthClientId;
+      els.apiTokenInput.value = state.apiToken;
+      els.settingsModal.classList.add('open');
+    };
+    $('closeSettings').onclick = () => els.settingsModal.classList.remove('open');
+    els.ttsRate.oninput = (e) => {
+      state.ttsRate = parseFloat(e.target.value);
+      els.ttsRateLabel.textContent = `${state.ttsRate.toFixed(2).replace(/0$/, '')}x`;
+      localStorage.setItem('wc_tts_rate', String(state.ttsRate));
+    };
+    $('btnSignOut').onclick = () => {
+      state.apiToken = '';
+      state.userEmail = '';
+      sessionStorage.removeItem('wc_api_token');
+      sessionStorage.removeItem('wc_user_email');
+      localStorage.removeItem('wc_api_token');
+      els.apiTokenInput.value = '';
+      state.mode = 'PERSONAL';
+      els.settingsModal.classList.remove('open');
+      renderHeader();
+      showBanner('Signed out — back in Personal / Split View mode.');
+    };
+    $('saveSettings').onclick = () => {
+      state.oauthClientId = els.oauthClientIdInput.value.trim();
+      localStorage.setItem('wc_oauth_client_id', state.oauthClientId);
+      const manual = els.apiTokenInput.value.trim();
+      if (manual) {
+        state.apiToken = manual;
+        sessionStorage.setItem('wc_api_token', manual);
+      }
+      els.settingsModal.classList.remove('open');
+      if (state.apiToken) syncGoogleChat(); else showBanner('Saved! Tap Google Login to sign in.');
+    };
+
+    renderAll();
+  </script>
+</body>
+</html>
