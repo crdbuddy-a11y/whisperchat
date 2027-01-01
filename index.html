@@ -521,11 +521,12 @@
     // --- Sign in with Google (Google Identity Services OAuth 2.0 Token Client) ---
     function startGoogleLogin() {
       const clientId = (els.oauthClientIdInput.value || state.oauthClientId || '').trim();
-      if (!clientId) {
-        els.oauthClientIdInput.value = state.oauthClientId;
+      const validPattern = /^\d+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/;
+      if (!clientId || !validPattern.test(clientId)) {
+        els.oauthClientIdInput.value = clientId;
         els.apiTokenInput.value = state.apiToken;
         els.settingsModal.classList.add('open');
-        showBanner('Enter your Google Cloud Web OAuth Client ID once to enable one-tap Google Login.');
+        showBanner('Please enter a valid Google Cloud Web OAuth Client ID (looks like 123456789012-xxxx.apps.googleusercontent.com).');
         return;
       }
 
